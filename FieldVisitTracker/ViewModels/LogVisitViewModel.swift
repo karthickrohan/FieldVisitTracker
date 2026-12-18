@@ -6,6 +6,7 @@ final class LogVisitViewModel: ObservableObject {
     // Avoid isolated teardown outside a Swift task on older deployment targets.
     nonisolated deinit {}
 
+    @Published var photo: Data?
     @Published var shop = ""
     @Published var outcome: VisitOutcome?
     @Published var notes = ""

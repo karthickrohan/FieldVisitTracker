@@ -2,6 +2,7 @@ import SwiftUI
 
 struct VisitRowView: View {
     @ObservedObject var visit: Visit
+    @State private var preview = false
     let online: Bool
     let retry: () -> Void
 
@@ -15,13 +16,37 @@ struct VisitRowView: View {
     }
 
     var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let data = visit.photo, let image = UIImage(data: data) {
+                Button { preview = true } label: {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 74)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain).accessibilityLabel("View shop photo")
+                .sheet(isPresented: $preview) {
+                    NavigationStack {
+                        Image(uiImage: image).resizable().scaledToFit()
+                            .navigationTitle(visit.shopName).navigationBarTitleDisplayMode(.inline)
+                            .toolbar { Button("Done") { preview = false } }
+                    }
+                }
+            } else {
+                Image(systemName: "storefront.fill").font(.title3).foregroundStyle(.tint)
+                    .frame(width: 48, height: 48)
+                    .background(.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            }
+            details
+        }.padding(.vertical, 6)
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline) {
                 Text(visit.shopName).font(.headline)
                 Spacer()
                 Text(visit.createdAt, style: .time).font(.caption).foregroundStyle(.secondary)
             }
-            Text(visit.outcome).font(.subheadline.weight(.medium))
+            Label(visit.outcome, systemImage: VisitOutcome(rawValue: visit.outcome)?.icon ?? "circle").font(.subheadline.weight(.medium))
             if let notes = visit.notes { Text(notes).font(.subheadline).foregroundStyle(.secondary) }
             HStack {
                 Label(visit.status.rawValue, systemImage: badge.0)
@@ -34,6 +59,6 @@ struct VisitRowView: View {
                 }
             }
             if let message = visit.lastSyncError { Text(message).font(.caption).foregroundStyle(.secondary) }
-        }.padding(.vertical, 8)
+        }
     }
 }

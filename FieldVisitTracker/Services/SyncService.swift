@@ -6,6 +6,7 @@ struct VisitPayload {
     let outcome: String
     let notes: String?
     let date: Date
+    let photo: Data?
     let failures: Int64
 }
 
@@ -50,7 +51,7 @@ final class SyncService {
         do {
             try await api.upload(VisitPayload(id: visit.id, shop: visit.shopName,
                                               outcome: visit.outcome, notes: visit.notes,
-                                              date: visit.createdAt, failures: visit.retryCount))
+                                              date: visit.createdAt, photo: visit.photo, failures: visit.retryCount))
             visit.status = .synced
         } catch is CancellationError {
             visit.status = .pending

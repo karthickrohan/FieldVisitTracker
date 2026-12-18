@@ -48,7 +48,8 @@ final class VisitsViewModel: ObservableObject {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
         let visit = try service.store.insert(shop: form.name, outcome: outcome,
-                                             notes: form.notes.trimmingCharacters(in: .whitespacesAndNewlines))
+                                             notes: form.notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                                             photo: form.photo)
         load()
         retry(visit)
     }

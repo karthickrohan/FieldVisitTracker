@@ -35,11 +35,13 @@ struct VisitsView: View {
                                 model.retry(visit)
                             }
                         }
-                        .listStyle(.plain)
+                        .listStyle(.insetGrouped)
+                        .contentMargins(.top, 0, for: .scrollContent)
                         .refreshable { model.load(); model.retryAll() }
                     }
                 }
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("Today’s Visits")
             .toolbar {
                 Button("Add Visit", systemImage: "plus") { adding = true }
@@ -53,25 +55,41 @@ struct VisitsView: View {
                                                        set: { _ in model.error = nil })) {
                 Button("OK") {}
             } message: { Text(model.error ?? "") }
-        }
+        }.tint(Color(red: 0.03, green: 0.52, blue: 0.49))
     }
 
     private var summary: some View {
         let synced = model.visits.filter { $0.status == .synced }.count
-        return HStack {
-            metric("Total", model.visits.count, .primary)
-            metric("Synced", synced, .green)
-            metric("Unsynced", model.visits.count - synced, .orange)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
+                      systemImage: "calendar").font(.subheadline.weight(.medium))
+                Spacer()
+                if model.online == true {
+                    Label("Online", systemImage: "wifi").font(.caption)
+                }
+            }
+            HStack {
+                metric("Total", model.visits.count, .white)
+                metric("Synced", synced, .mint)
+                metric("Unsynced", model.visits.count - synced, Color(red: 1, green: 0.84, blue: 0.54))
+            }
+            ProgressView(value: Double(synced), total: Double(max(model.visits.count, 1)))
+                .tint(.mint).accessibilityLabel("Visits synced")
         }
-        .padding(.vertical, 16)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
-        .padding()
+        .foregroundStyle(.white)
+        .padding(18)
+        .background(LinearGradient(colors: [Color(red: 0.05, green: 0.18, blue: 0.25),
+                                            Color(red: 0.01, green: 0.36, blue: 0.36)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 22))
+        .padding(.horizontal, 20).padding(.vertical, 12)
     }
 
     private func metric(_ title: String, _ count: Int, _ color: Color) -> some View {
-        VStack {
-            Text(count, format: .number).font(.title2.bold()).foregroundStyle(color)
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(count, format: .number).font(.title.bold()).foregroundStyle(color)
+            Text(title).font(.subheadline)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
 }

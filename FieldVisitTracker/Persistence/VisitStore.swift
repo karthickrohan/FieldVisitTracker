@@ -32,7 +32,7 @@ final class VisitStore {
     }
 
     @discardableResult
-    func insert(shop: String, outcome: VisitOutcome, notes: String, date: Date = .now) throws -> Visit {
+    func insert(shop: String, outcome: VisitOutcome, notes: String, photo: Data? = nil, date: Date = .now) throws -> Visit {
         guard let entity = container.managedObjectModel.entitiesByName["Visit"] else {
             throw CocoaError(.persistentStoreInvalidType)
         }
@@ -42,6 +42,7 @@ final class VisitStore {
         visit.outcome = outcome.rawValue
         visit.notes = notes.isEmpty ? nil : notes
         visit.createdAt = date
+        visit.photo = photo
         visit.status = .pending
         try save()
         return visit

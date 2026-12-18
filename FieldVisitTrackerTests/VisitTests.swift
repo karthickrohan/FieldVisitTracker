@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 import CoreData
 @testable import FieldVisitTracker
 
@@ -15,6 +16,48 @@ final class VisitTests: XCTestCase {
         XCTAssertEqual(try store.outstanding().count, 2)
     }
 
+    func testPhotoCompressionAndPersistence() throws {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1500, height: 750)).image { ctx in
+            UIColor.systemTeal.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 1500, height: 750))
+        }
+        let data = try XCTUnwrap(ShopPhoto.jpeg(image))
+        XCTAssertEqual(UIImage(data: data)?.size.width, 1280)
+        let store = try VisitStore(inMemory: true)
+        let visit = try store.insert(shop: "Store", outcome: .successful, notes: "", photo: data)
+        visit.managedObjectContext?.refresh(visit, mergeChanges: false)
+        XCTAssertEqual(try store.today().first?.photo, data)
+    }
+
+    func testUpgradeKeepsVisitsWithoutPhotos() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("Legacy.sqlite")
+        let id = UUID()
+        try autoreleasepool {
+            let modelURL = try XCTUnwrap(Bundle.main.url(forResource: "FieldVisitTracker",
+                withExtension: "mom", subdirectory: "FieldVisitTracker.momd"))
+            let model = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
+            let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+            let sqlite = try coordinator.addPersistentStore(type: .sqlite, at: url)
+            let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+            context.persistentStoreCoordinator = coordinator
+            let old = NSEntityDescription.insertNewObject(forEntityName: "Visit", into: context)
+            old.setValue(id, forKey: "id")
+            old.setValue("Original shop", forKey: "shopName")
+            old.setValue("Successful", forKey: "outcome")
+            old.setValue(Date.now, forKey: "createdAt")
+            try context.save()
+            try coordinator.remove(sqlite)
+        }
+        let upgraded = try VisitStore(url: url)
+        let row = try XCTUnwrap(upgraded.today().first)
+        XCTAssertEqual(row.id, id)
+        XCTAssertEqual(row.shopName, "Original shop")
+        XCTAssertNil(row.photo)
+    }
+
     func testRestartRecovery() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -23,6 +66,7 @@ final class VisitTests: XCTestCase {
         let id = try autoreleasepool {
             let store = try VisitStore(url: url)
             let visit = try store.insert(shop: "A", outcome: .successful, notes: "")
+            visit.photo = Data([1, 2, 3])
             visit.status = .syncing
             try store.save()
             return visit.id
@@ -30,6 +74,7 @@ final class VisitTests: XCTestCase {
         let reopened = try VisitStore(url: url)
         let visit = try XCTUnwrap(reopened.outstanding().first)
         XCTAssertEqual(visit.id, id)
+        XCTAssertEqual(visit.photo, Data([1, 2, 3]))
         XCTAssertEqual(visit.status, .pending)
     }
 
