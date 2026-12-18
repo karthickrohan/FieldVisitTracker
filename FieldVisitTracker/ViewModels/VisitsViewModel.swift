@@ -2,8 +2,40 @@ import CoreData
 import Combine
 import Network
 
+enum VisitFilter: String {
+    case all = "Total", synced = "Synced", unsynced = "Unsynced"
+
+    func includes(_ status: SyncStatus) -> Bool {
+        switch self {
+        case .all: true
+        case .synced: status == .synced
+        case .unsynced: status != .synced
+        }
+    }
+}
+
 @MainActor
 final class VisitsViewModel: ObservableObject {
+    @Published private(set) var selectedDay: Date = .now
+    @Published var filter: VisitFilter = .all
+    private var followsToday = true
+
+    var filtered: [Visit] { visits.filter { filter.includes($0.status) } }
+    var isToday: Bool { Calendar.current.isDateInToday(selectedDay) }
+
+    func select(_ date: Date) {
+        selectedDay = min(date, .now)
+        followsToday = isToday
+        filter = .all
+        load()
+    }
+
+    func step(_ days: Int) {
+        if let date = Calendar.current.date(byAdding: .day, value: days, to: selectedDay) {
+            select(date)
+        }
+    }
+
     @Published var visits: [Visit] = []
     @Published var loading = true
     @Published var online: Bool?
@@ -37,7 +69,8 @@ final class VisitsViewModel: ObservableObject {
                                       api: MockVisitAPI(mode: .init(rawValue: mode) ?? .success))
                 service?.online = online == true
             }
-            visits = try service?.store.today() ?? []
+            if followsToday || selectedDay > Date.now { selectedDay = .now }
+            visits = try service?.store.visits(on: selectedDay) ?? []
             loadError = nil
             if initial { retryAll() }
         } catch { loadError = error.localizedDescription }
@@ -50,7 +83,7 @@ final class VisitsViewModel: ObservableObject {
         let visit = try service.store.insert(shop: form.name, outcome: outcome,
                                              notes: form.notes.trimmingCharacters(in: .whitespacesAndNewlines),
                                              photo: form.photo)
-        load()
+        select(.now)
         retry(visit)
     }
 

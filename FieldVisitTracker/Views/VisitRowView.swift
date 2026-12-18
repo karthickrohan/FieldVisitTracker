@@ -3,6 +3,7 @@ import SwiftUI
 struct VisitRowView: View {
     @ObservedObject var visit: Visit
     @State private var preview = false
+    let open: () -> Void
     let online: Bool
     let retry: () -> Void
 
@@ -35,7 +36,17 @@ struct VisitRowView: View {
                     .frame(width: 48, height: 48)
                     .background(.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             }
-            details
+            VStack(alignment: .leading, spacing: 4) {
+                Button(action: open) {
+                    HStack {
+                        details
+                        Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint("Shows visit and sync details")
+                if visit.status == .failed || visit.status == .pending {
+                    Button("Retry", action: retry).buttonStyle(.borderless).disabled(!online)
+                }
+            }
         }.padding(.vertical, 6)
     }
 
@@ -53,10 +64,6 @@ struct VisitRowView: View {
                     .font(.caption.bold()).foregroundStyle(badge.1)
                     .padding(.horizontal, 9).padding(.vertical, 5)
                     .background(badge.1.opacity(0.12), in: Capsule())
-                Spacer()
-                if visit.status == .failed || visit.status == .pending {
-                    Button("Retry", action: retry).buttonStyle(.borderless).disabled(!online)
-                }
             }
             if let message = visit.lastSyncError { Text(message).font(.caption).foregroundStyle(.secondary) }
         }

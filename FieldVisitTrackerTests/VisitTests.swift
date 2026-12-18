@@ -5,6 +5,24 @@ import CoreData
 
 @MainActor
 final class VisitTests: XCTestCase {
+    func testSelectedDayBoundaries() throws {
+        let store = try VisitStore(inMemory: true)
+        let start = Calendar.current.startOfDay(for: .now)
+        let yesterday = start.addingTimeInterval(-1)
+        let previous = try store.insert(shop: "Last", outcome: .successful, notes: "", date: yesterday)
+        let first = try store.insert(shop: "First", outcome: .successful, notes: "", date: start)
+        XCTAssertEqual(try store.visits(on: yesterday).map { $0.id }, [previous.id])
+        XCTAssertEqual(try store.visits(on: start).map { $0.id }, [first.id])
+    }
+
+    func testSummaryFilters() {
+        for status in [SyncStatus.pending, .syncing, .synced, .failed] {
+            XCTAssertTrue(VisitFilter.all.includes(status))
+            XCTAssertEqual(VisitFilter.synced.includes(status), status == .synced)
+            XCTAssertEqual(VisitFilter.unsynced.includes(status), status != .synced)
+        }
+    }
+
     func testLocalStoreAndTodayFilter() throws {
         let store = try VisitStore(inMemory: true)
         let first = try store.insert(shop: "A", outcome: .successful, notes: "Paid")
@@ -88,10 +106,13 @@ final class VisitTests: XCTestCase {
         try await service.sync(visit)
         XCTAssertEqual(visit.status, .failed)
         XCTAssertEqual(visit.retryCount, 1)
+        XCTAssertNotNil(visit.lastAttemptAt)
+        XCTAssertNil(visit.syncedAt)
         XCTAssertEqual(try store.today().count, 1)
         try await service.sync(visit)
         XCTAssertEqual(visit.status, .synced)
         XCTAssertNil(visit.lastSyncError)
+        XCTAssertNotNil(visit.syncedAt)
     }
 
     func testSuccessAndDuplicatePrevention() async throws {

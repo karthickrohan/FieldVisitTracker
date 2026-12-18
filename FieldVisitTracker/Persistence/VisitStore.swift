@@ -48,8 +48,10 @@ final class VisitStore {
         return visit
     }
 
-    func today() throws -> [Visit] {
-        let day = Calendar.current.dateInterval(of: .day, for: .now)!
+    func today() throws -> [Visit] { try visits(on: .now) }
+
+    func visits(on date: Date) throws -> [Visit] {
+        let day = Calendar.current.dateInterval(of: .day, for: date)!
         return try fetch(NSPredicate(format: "createdAt >= %@ AND createdAt < %@",
                                      day.start as NSDate, day.end as NSDate))
     }

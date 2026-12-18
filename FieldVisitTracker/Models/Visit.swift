@@ -15,6 +15,8 @@ final class Visit: NSManagedObject, Identifiable {
     @NSManaged var id: UUID
     @NSManaged var shopName: String
     @NSManaged var outcome: String
+    @NSManaged var lastAttemptAt: Date?
+    @NSManaged var syncedAt: Date?
     @NSManaged var photo: Data?
     @NSManaged var notes: String?
     @NSManaged var createdAt: Date

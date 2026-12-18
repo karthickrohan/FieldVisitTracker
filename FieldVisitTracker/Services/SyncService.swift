@@ -46,6 +46,7 @@ final class SyncService {
         // Claim the visit on the main actor before the first suspension.
         guard online, visit.status == .pending || visit.status == .failed else { return }
         visit.status = .syncing
+        visit.lastAttemptAt = .now
         visit.lastSyncError = nil
         try store.save()
         do {
@@ -53,6 +54,7 @@ final class SyncService {
                                               outcome: visit.outcome, notes: visit.notes,
                                               date: visit.createdAt, photo: visit.photo, failures: visit.retryCount))
             visit.status = .synced
+            visit.syncedAt = .now
         } catch is CancellationError {
             visit.status = .pending
         } catch {

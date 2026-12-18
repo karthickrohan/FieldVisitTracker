@@ -53,10 +53,16 @@ XCTest covers form validation, in-memory persistence and date filtering, SQLite 
 
 The mock simulates latency and outcomes locally. It sends no HTTP requests and stores no remote copy. Network path availability cannot guarantee server reachability. Sync runs while the app is active and the store uses the main context for this small dataset.
 
-For production, add authenticated transport with server-side idempotency keyed by visit UUID, bounded retry backoff, background processing and UI tests for connectivity transitions. A history screen could expose older visits for manual review.
+For production, add authenticated transport with server-side idempotency keyed by visit UUID, bounded retry backoff, background processing and UI tests for connectivity transitions.
 
 ## Optional shop photo
 
 Choose one image from Photos or use Camera on a supported device. Replace or remove it before saving. Tap the thumbnail in Today’s Visits to view the attached image. The system picker grants access only to the selected item. For offline use, choose a photo already on the device.
 
 The app renders a JPEG up to 1280 pixels on its longest edge and saves it with the visit in Core Data. The mock receives the image bytes locally. No photo is sent to a server. Existing stores migrate to the new model with empty photo fields.
+
+## Browse visits and check sync
+
+Use the arrows or tap the date for a calendar. Future days are disabled. Today returns to the current day. New visits always use the current time and return the list to today.
+
+Tap Total, Synced or Unsynced to filter the selected day. Tap a shop name for the photo, outcome, notes and sync details. Failed attempts are counted across retries. A dash means no timestamp was recorded, including for visits synced before this update. Retry is available for pending and failed visits when online.
