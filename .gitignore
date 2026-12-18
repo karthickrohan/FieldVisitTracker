@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Xcode user settings
+xcuserdata/
+*.xcuserstate
+
+# Build and test output
+/build/
+DerivedData/
+.build/
+*.xcresult
+*.xcarchive

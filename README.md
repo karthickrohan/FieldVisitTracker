@@ -1,2 +1,56 @@
 # FieldVisitTracker
-Offline-first iOS shop visit tracker built with SwiftUI, Core Data and async/await.
+
+An offline-first SwiftUI app for the ID8NXT Mobile Application Developer assignment. Field staff can record shop visits without a connection, review today’s activity and retry uploads.
+
+## Run locally
+
+Run `./run.sh` from the project directory to build, install and launch on the iPhone 17 Pro simulator. For another installed model, use `./run.sh "iPhone 17"`. The script uses Xcode at /Applications/Xcode.app by default and the Python 3 supplied with the developer tools.
+
+Open `FieldVisitTracker.xcodeproj` in Xcode 26.2, select the FieldVisitTracker scheme and choose an iOS 17.6 or newer simulator. Press Command-R to run or Command-U to test. No packages, credentials or server setup are required.
+
+From the directory containing the project, use the following commands. Substitute an installed destination if needed.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+destination='platform=iOS Simulator,name=iPhone 17 Pro,OS=26.2'
+xcodebuild -scheme FieldVisitTracker -destination "$destination" build
+xcodebuild -scheme FieldVisitTracker -destination "$destination" -parallel-testing-enabled NO test
+```
+
+## Try the workflow
+
+1. Tap **+**, enter a shop name, choose an outcome and optionally enter notes. Save becomes available once the required fields are valid.
+2. Save while offline on a device with both Wi-Fi and cellular data disabled. Confirm the offline banner, pending badge and unsynced count.
+3. Close and reopen the app offline. The saved visit should still appear on the same calendar day.
+4. Reconnect. Pending and failed visits should sync automatically. Pull down on the list to request another pass or tap **Retry** on a row.
+
+The simulator normally shares the Mac’s network. For a predictable upload failure with connectivity available, set `VISIT_MOCK_MODE` under **Product → Scheme → Edit Scheme → Run → Arguments → Environment Variables** and relaunch.
+
+| Value | Behavior |
+| --- | --- |
+| `success` (default) | Succeeds after one second |
+| `failFirst` | Fails when the persisted failure count is zero. Tap Retry to succeed. |
+| `failure` | Fails every upload until the mode changes |
+
+## Architecture
+
+- **Views** render the daily summary, rows, form, loading and error states using native SwiftUI controls and adaptive colors.
+- **ViewModels** validate input, coordinate saves and refresh the list. VisitsViewModel listens for network transitions with NWPathMonitor.
+- **VisitStore** owns the Core Data container and main-queue context. SQLite holds the visit and its sync state together. A failed save rolls back context changes.
+- **SyncService** accepts a VisitAPI implementation. Only value snapshots cross the asynchronous upload boundary. The main actor serializes status checks and claims each visit before awaiting the API.
+
+## Persistence and retry
+
+Each visit gets a UUID and is committed as Pending before upload. The summary counts every visit except Synced as unsynced. Today uses the local calendar, newest first. Older visits stay in SQLite and remain eligible for automatic retry.
+
+An upload moves through Syncing to Synced or Failed. Failures retain the original data, increment the failure count and record the error. On launch, interrupted Syncing records return to Pending. An available connection at launch or a transition back online triggers one pass through outstanding visits. There is no repeating timer. Synced and in-flight visits are skipped.
+
+## Tests
+
+XCTest covers form validation, in-memory persistence and date filtering, SQLite reopening and interrupted sync recovery, offline deferral, failure followed by retry, successful uploads and duplicate prevention.
+
+## Limitations and next steps
+
+The mock simulates latency and outcomes locally. It sends no HTTP requests and stores no remote copy. Network path availability cannot guarantee server reachability. Sync runs while the app is active and the store uses the main context for this small dataset.
+
+For production, add authenticated transport with server-side idempotency keyed by visit UUID, bounded retry backoff, background processing and UI tests for connectivity transitions. A history screen could expose older visits for manual review.

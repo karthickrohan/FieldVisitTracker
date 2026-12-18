@@ -1,0 +1,73 @@
+import CoreData
+import Combine
+import Network
+
+@MainActor
+final class VisitsViewModel: ObservableObject {
+    @Published var visits: [Visit] = []
+    @Published var loading = true
+    @Published var online: Bool?
+    @Published var error: String?
+    @Published var loadError: String?
+    private var service: SyncService?
+    private let monitor = NWPathMonitor()
+
+    init() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            let connected = path.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self, self.online != connected else { return }
+                self.online = connected
+                self.service?.online = connected
+                if connected { self.retryAll() }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "VisitConnectivity"))
+    }
+
+    nonisolated deinit { monitor.cancel() }
+
+    func load() {
+        defer { loading = false }
+        do {
+            let initial = service == nil
+            if initial {
+                let mode = ProcessInfo.processInfo.environment["VISIT_MOCK_MODE"] ?? ""
+                service = SyncService(store: try VisitStore(),
+                                      api: MockVisitAPI(mode: .init(rawValue: mode) ?? .success))
+                service?.online = online == true
+            }
+            visits = try service?.store.today() ?? []
+            loadError = nil
+            if initial { retryAll() }
+        } catch { loadError = error.localizedDescription }
+    }
+
+    func add(_ form: LogVisitViewModel) throws {
+        guard let service, form.valid, let outcome = form.outcome else {
+            throw CocoaError(.validationMissingMandatoryProperty)
+        }
+        let visit = try service.store.insert(shop: form.name, outcome: outcome,
+                                             notes: form.notes.trimmingCharacters(in: .whitespacesAndNewlines))
+        load()
+        retry(visit)
+    }
+
+    func retryAll() {
+        guard let service, service.online else { return }
+        do {
+            for visit in try service.store.outstanding() where visit.status != .syncing {
+                retry(visit)
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func retry(_ visit: Visit) {
+        guard let service, service.online else { return }
+        Task {
+            do { try await service.sync(visit) }
+            catch { self.error = error.localizedDescription }
+            load()
+        }
+    }
+}
