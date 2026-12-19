@@ -5,6 +5,37 @@ import CoreData
 
 @MainActor
 final class VisitTests: XCTestCase {
+    func testReconnectRetriesOncePerTransition() async throws {
+        let store = try VisitStore(inMemory: true)
+        let api = MockVisitAPI(mode: .failFirst, delay: .zero)
+        let model = VisitsViewModel(service: SyncService(store: store, api: api))
+        let form = LogVisitViewModel()
+        form.shop = "Market"
+        form.outcome = .successful
+        try model.add(form)
+        let row = try XCTUnwrap(model.visits.first)
+        XCTAssertEqual(row.status, .pending)
+        XCTAssertNil(row.lastAttemptAt)
+        model.connectivityChanged(true)
+        try await waitForStatus(.failed, on: row)
+        model.connectivityChanged(true)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(row.status, .failed)
+        model.connectivityChanged(false)
+        model.connectivityChanged(true)
+        try await waitForStatus(.synced, on: row)
+        XCTAssertEqual(row.retryCount, 1)
+        XCTAssertEqual(try store.today().count, 1)
+    }
+
+    private func waitForStatus(_ status: SyncStatus, on row: Visit) async throws {
+        for _ in 0..<100 {
+            if row.status == status { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTFail("Timed out waiting for visit status " + status.rawValue)
+    }
+
     func testSelectedDayBoundaries() throws {
         let store = try VisitStore(inMemory: true)
         let start = Calendar.current.startOfDay(for: .now)

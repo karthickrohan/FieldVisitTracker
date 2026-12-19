@@ -2,6 +2,14 @@
 
 An offline-first SwiftUI app for the ID8NXT Mobile Application Developer assignment. Field staff can record shop visits without a connection, review today’s activity and retry uploads.
 
+[Watch the simulator demo (MP4)](docs/FieldVisitTracker.mp4)
+
+The recording uses sample shops and scripted connectivity changes in a separate simulator build. Watch Corner Market move from Pending while offline to Failed on the first upload, then to Synced after retry. The regular app monitors the device network and starts without sample visits.
+
+| Daily summary | Log a visit | Visit details | Date picker |
+|:---:|:---:|:---:|:---:|
+| ![Summary and visit list](docs/dashboard.png) | ![Shop form with optional photo](docs/form.png) | ![Visit and sync information](docs/details.png) | ![History calendar](docs/calendar.png) |
+
 ## Run locally
 
 Run `./run.sh` from the project directory to build, install and launch on the iPhone 17 Pro simulator. For another installed model, use `./run.sh "iPhone 17"`. The script uses Xcode at /Applications/Xcode.app by default and the Python 3 supplied with the developer tools.
@@ -47,13 +55,15 @@ An upload moves through Syncing to Synced or Failed. Failures retain the origina
 
 ## Tests
 
-XCTest covers form validation, in-memory persistence and date filtering, SQLite reopening and interrupted sync recovery, offline deferral, failure followed by retry, successful uploads and duplicate prevention.
+The 10 XCTest cases cover form validation, date boundaries, filters, photo compression, persistence, migration, restart recovery, failure and retry, duplicate prevention and reconnect handling. The connectivity test injects offline and online events into the same handler used by NWPathMonitor.
+
+I verified the build and test suite on an iPhone 17 Pro simulator running iOS 26.2 with Xcode 26.2. Physical camera capture and real network transitions still need an on-device check.
 
 ## Limitations and next steps
 
 The mock simulates latency and outcomes locally. It sends no HTTP requests and stores no remote copy. Network path availability cannot guarantee server reachability. Sync runs while the app is active and the store uses the main context for this small dataset.
 
-For production, add authenticated transport with server-side idempotency keyed by visit UUID, bounded retry backoff, background processing and UI tests for connectivity transitions.
+My first production change would be to make the server treat the visit UUID as an idempotency key. If the server accepts an upload but the connection drops before the response arrives, retrying with that UUID should return the existing visit. This protects against duplicates across restarts. I would also add authenticated transport and bounded background retries.
 
 ## Optional shop photo
 

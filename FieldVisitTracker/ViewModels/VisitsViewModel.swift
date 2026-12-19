@@ -48,13 +48,22 @@ final class VisitsViewModel: ObservableObject {
         monitor.pathUpdateHandler = { [weak self] path in
             let connected = path.status == .satisfied
             Task { @MainActor [weak self] in
-                guard let self, self.online != connected else { return }
-                self.online = connected
-                self.service?.online = connected
-                if connected { self.retryAll() }
+                self?.connectivityChanged(connected)
             }
         }
         monitor.start(queue: DispatchQueue(label: "VisitConnectivity"))
+    }
+
+    init(service: SyncService) {
+        self.service = service
+        online = service.online
+    }
+
+    func connectivityChanged(_ connected: Bool) {
+        guard online != connected else { return }
+        online = connected
+        service?.online = connected
+        if connected { retryAll() }
     }
 
     nonisolated deinit { monitor.cancel() }
